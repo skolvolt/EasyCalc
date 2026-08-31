@@ -13,6 +13,30 @@
   --bad: #b3372c;
   --sidebar: #14213a;
   --sidebar-ink: #c9d4e5;
+  --sidebar-hover: #1d2e4f;
+  --sidebar-line: #2a3a5c;
+  --row-section: #e3eaf3;
+  --row-subcat: #edf2f9;
+  --matrix-bg: #e6eaf1;
+}
+
+/*
+ * Discipline themes. :root and body.dark above are Security (the original
+ * blue); AV overrides them in green. Every variable set in the light AV block
+ * is re-set in the dark AV block — body[data-discipline] and body.dark carry
+ * the same specificity, so anything left out of the dark block would leak its
+ * light value into dark mode.
+ */
+body[data-discipline='av'] {
+  --accent: #12803f;
+  --accent-soft: #e3f3e9;
+  --sidebar: #15291d;
+  --sidebar-ink: #c6dccd;
+  --sidebar-hover: #1f4630;
+  --sidebar-line: #2c5c40;
+  --row-section: #e1ede6;
+  --row-subcat: #ebf4ee;
+  --matrix-bg: #e4ece7;
 }
 
 body {
@@ -43,7 +67,7 @@ body {
   height: calc(100vh / var(--ui-zoom, 1));
 }
 .sidebar .brand {
-  padding: 0 0 12px; border-bottom: 1px solid #2a3a5c; margin-bottom: 12px;
+  padding: 0 0 12px; border-bottom: 1px solid var(--sidebar-line); margin-bottom: 12px;
 }
 .sidebar .brand-logo {
   display: block; width: 100%; height: auto;
@@ -57,7 +81,7 @@ body {
   display: block; width: 100%; text-align: left; padding: 9px 20px;
   background: none; border: none; color: var(--sidebar-ink); font-size: 14px; cursor: pointer;
 }
-.sidebar nav button:hover { background: #1d2e4f; color: #fff; }
+.sidebar nav button:hover { background: var(--sidebar-hover); color: #fff; }
 .sidebar nav button.active { background: var(--accent); color: #fff; }
 .sidebar .save-state { padding: 14px 20px; font-size: 11px; color: #8296b4; }
 
@@ -87,8 +111,8 @@ table.grid th, table.grid td { border: 1px solid var(--line); padding: 5px 8px; 
 table.grid { border: 1px solid var(--line); }
 table.grid th { background: var(--accent-soft); font-weight: 600; white-space: nowrap; }
 table.grid td.num, table.grid th.num { text-align: right; font-variant-numeric: tabular-nums; }
-table.grid tr.section td { background: #eef2f7; font-weight: 700; }
-table.grid tr.subcat td { background: #f7fafd; font-weight: 600; color: var(--accent); }
+table.grid tr.section td { background: var(--row-section); font-weight: 700; }
+table.grid tr.subcat td { background: var(--row-subcat); font-weight: 600; color: var(--accent); }
 table.grid input {
   width: 100%; border: 1px solid transparent; background: transparent; padding: 2px 4px;
   font: inherit; text-align: inherit; border-radius: 3px;
@@ -139,9 +163,24 @@ body.dark {
   --sidebar: #0b111d;
   --sidebar-ink: #aebbd0;
   --line-soft: #26313f;
+  --sidebar-hover: #1d2e4f;
+  --sidebar-line: #2a3a5c;
+  --row-section: #223047;
+  --row-subcat: #1e2939;
 }
-body.dark table.grid tr.section td { background: #223047; }
-body.dark table.grid tr.subcat td { background: #1e2939; }
+
+body.dark[data-discipline='av'] {
+  --accent: #4fbd85;
+  --accent-soft: #1d3527;
+  --sidebar: #0a1710;
+  --sidebar-ink: #aecfba;
+  --sidebar-hover: #1a4029;
+  --sidebar-line: #26533a;
+  --row-section: #1f3a2b;
+  --row-subcat: #1b2d22;
+}
+body.dark table.grid tr.section td { background: var(--row-section); }
+body.dark table.grid tr.subcat td { background: var(--row-subcat); }
 body.dark table.grid td.qtycell { background: #1d2735; }
 body.dark table.grid input:focus { background: #101722; }
 body.dark .toolbar select, body.dark .toolbar input,
@@ -158,7 +197,7 @@ table.grid input, table.grid select { color: inherit; }
    so the bottom actions stay pinned and fully in view (no page scroll needed) */
 .sidebar nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .sidebar-bottom { flex-shrink: 0; }
-.sidebar-actions { padding: 8px 0; border-top: 1px solid #2a3a5c; }
+.sidebar-actions { padding: 8px 0; border-top: 1px solid var(--sidebar-line); }
 .sidebar-actions button {
   display: flex; align-items: center; justify-content: flex-start; gap: 10px;
   width: 100%; text-align: left; padding: 7px 20px;
@@ -171,7 +210,7 @@ table.grid input, table.grid select { color: inherit; }
   flex-shrink: 0; width: 16px; height: 16px; opacity: 0.85;
 }
 .sidebar-actions button:hover .ico { opacity: 1; }
-.sidebar-actions button:hover { background: #1d2e4f; color: #fff; }
+.sidebar-actions button:hover { background: var(--sidebar-hover); color: #fff; }
 /* faint separators between the bottom-left action buttons */
 .sidebar-actions button + button,
 .sidebar-actions .autosave-row + button {
@@ -219,7 +258,7 @@ table.grid input, table.grid select { color: inherit; }
 /* animated matrix background sits behind the start-page content. Its own
    background tints the start page a touch darker than the (very bright) app
    background; dark mode keeps the app's dark bg. */
-.matrix-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: #e6eaf1; }
+.matrix-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: var(--matrix-bg); }
 body.dark .matrix-bg { background: transparent; }
 .home { max-width: 860px; margin: 0 auto; padding: 48px 30px; position: relative; z-index: 1; }
 .home h1 { font-size: 26px; margin-bottom: 6px; }
@@ -305,6 +344,13 @@ table.grid.room-matrix { table-layout: fixed; width: auto; border: none; }
 .room-matrix col.c-area  { width: 86px; }
 .room-matrix col.c-room  { width: 96px; }
 .room-matrix col.c-type  { width: 46px; }
+/* Security columns carry a dropdown. Measured in a real select: a 4-letter
+   code like EACS or CCTV needs 59px including the arrow, plus 9px of cell
+   padding and borders. Sized to that rather than to the widest possible four
+   capitals (WWWW wants 73px + 9), so the column stays compact — wide-letter
+   codes such as DOOR (62px) clip by a few pixels. AV has no dropdown and
+   keeps the narrow 46px column, which is what fits more types on screen. */
+.room-matrix.security col.c-type { width: 68px; }
 .room-matrix col.c-end   { width: 42px; }
 .room-matrix th.mx-type { padding: 0; vertical-align: bottom; }
 .mx-type-head { display: flex; flex-direction: column; }
@@ -326,7 +372,15 @@ table.grid.room-matrix { table-layout: fixed; width: auto; border: none; }
    to edge with no gaps, and the bottom sits flush on the table. */
 table.grid.room-matrix .mx-type-band {
   position: absolute; bottom: 0; left: 0; height: 100%;
+  /* Each block is a parallelogram, but its box is a rectangle, and later
+     blocks paint theirs over their left-hand neighbours. Those empty corners
+     were swallowing clicks meant for the block visible underneath, which is
+     why the name was only editable near the bottom. Let the box pass clicks
+     through and have only the drawn shape and the label take them — drag and
+     drop still works, since events on the children bubble back up here. */
+  pointer-events: none;
 }
+.mx-band-shape, .mx-band-text { pointer-events: auto; }
 /* Skew, not rotate: the left and right borders lean to 45° while the top and
    bottom stay horizontal — a parallelogram. A rotated rectangle would keep its
    90° corners and leave triangular gaps between blocks. */
@@ -370,6 +424,7 @@ table.grid.room-matrix .mx-band-text input:focus { background: rgba(127, 150, 19
    header got. Zero it so the column can shrink to the width we actually ask
    for; the field still fills whatever space the column ends up with. */
 table.grid.room-matrix td.qtycell { min-width: 0; width: 46px; padding: 4px 3px; }
+table.grid.room-matrix.security td.qtycell { width: 68px; }
 table.grid.room-matrix td.qtycell input { min-width: 0; }
 .mx-drag { cursor: grab; opacity: 0.55; font-size: 11px; user-select: none; flex: 0 0 auto; }
 .mx-drag:active { cursor: grabbing; }
@@ -388,7 +443,7 @@ button.btn.mx-addrow {
 .room-matrix td.mx-del { width: 36px; text-align: center; }
 .room-matrix td.mx-del button { padding: 0 8px; }
 .room-matrix tr.mx-count td { font-weight: 700; background: var(--accent-soft); }
-body.dark .room-matrix tr.mx-count td { background: #223047; }
+body.dark .room-matrix tr.mx-count td { background: var(--row-section); }
 .app-logo-bottom { padding: 10px 16px 2px; }
 .app-logo-bottom img { display: block; width: 100%; height: auto; }
 
@@ -472,16 +527,16 @@ table.grid.freeze td.desc input { min-width: 0; }
    rule above doesn't win (it did in light mode → white text on white). */
 table.grid.freeze tr.subcat td, table.grid.freeze tr.sec-head td { position: static; }
 table.grid.freeze tr.sec-head td { background: var(--accent); color: #fff; }
-table.grid.freeze tr.subcat td { background: #f7fafd; color: var(--accent); }
-body.dark table.grid.freeze tr.sec-head td { background: #223047; }
-body.dark table.grid.freeze tr.subcat td { background: #1e2939; }
+table.grid.freeze tr.subcat td { background: var(--row-subcat); color: var(--accent); }
+body.dark table.grid.freeze tr.sec-head td { background: var(--row-section); }
+body.dark table.grid.freeze tr.subcat td { background: var(--row-subcat); }
 
 /* collapsible section header row */
 tr.sec-head td {
   background: var(--accent); color: #fff; font-weight: 700; cursor: pointer;
   position: sticky; left: 0;
 }
-body.dark tr.sec-head td { background: #223047; }
+body.dark tr.sec-head td { background: var(--row-section); }
 tr.sec-head td .caret { display: inline-block; width: 14px; }
 
 /* Section / subcategory titles stay put when the grid scrolls sideways. The
@@ -913,3 +968,143 @@ button.notes-tool { display: inline-flex; align-items: center; justify-content: 
 }
 .legacy-floorplan img { max-width: 200px; max-height: 140px; border-radius: 4px; display: block; }
 @media (max-width: 720px) { .summary-extras { grid-template-columns: 1fr; } }
+
+/* ---- discipline tabs (start page) ----
+   Each tab carries its own discipline's colour rather than the current theme's,
+   so the pair reads as a choice between two colours, not one highlighted item. */
+.disc-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+.disc-tab {
+  padding: 7px 16px; border-radius: 6px 6px 0 0; font: inherit; font-weight: 600;
+  cursor: pointer; background: var(--panel); border: 1px solid var(--line);
+  border-bottom: 3px solid transparent; color: var(--muted);
+}
+.disc-tab.disc-av { border-bottom-color: #12803f; }
+.disc-tab.disc-security { border-bottom-color: #1256a0; }
+.disc-tab.disc-av.on { background: #12803f; border-color: #12803f; color: #fff; }
+.disc-tab.disc-security.on { background: #1256a0; border-color: #1256a0; color: #fff; }
+body.dark .disc-tab.disc-av.on { background: #2f8f5c; border-color: #2f8f5c; }
+body.dark .disc-tab.disc-security.on { background: #2f6fb5; border-color: #2f6fb5; }
+
+/* ---- open-project tabs ----
+   Coloured by each project's own discipline rather than the active theme, so
+   AV and Security projects stay distinguishable side by side. */
+.proj-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 16px; }
+.proj-tab {
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  padding: 5px 10px 5px 12px; border-radius: 6px 6px 0 0; font-size: 13px;
+  background: var(--panel); color: var(--muted);
+  border: 1px solid var(--line); border-bottom: 3px solid var(--line);
+  max-width: 260px;
+}
+.proj-tab:hover { color: var(--ink); }
+.proj-tab .proj-tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-tab .proj-tab-x { font-size: 15px; line-height: 1; opacity: .55; padding: 0 2px; }
+.proj-tab .proj-tab-x:hover { opacity: 1; color: var(--bad); }
+.proj-tab.disc-av { border-bottom-color: #12803f; }
+.proj-tab.disc-security { border-bottom-color: #1256a0; }
+.proj-tab.on { font-weight: 600; color: #fff; }
+.proj-tab.on.disc-av { background: #12803f; border-color: #12803f; }
+.proj-tab.on.disc-security { background: #1256a0; border-color: #1256a0; }
+body.dark .proj-tab.on.disc-av { background: #2f8f5c; border-color: #2f8f5c; }
+body.dark .proj-tab.on.disc-security { background: #2f6fb5; border-color: #2f6fb5; }
+
+/* ---- matrix: upright type names ----
+   Same blocks, unskewed, with the label turned on its side. writing-mode does
+   the turning so the strip still fills the block and needs no measured height
+   the way a rotate() would. */
+.mx-slant-box.upright .mx-band-shape { transform: none; }
+/* The slanted rule anchors the label strip at left-bottom for the 45-degree
+   rotation. Upright needs it back to a plain filled box — including the
+   transform-origin, or the flip below pivots about that corner and drops the
+   whole label a block-height down the page. Only the input turns. */
+.mx-slant-box.upright .mx-band-text {
+  position: absolute; inset: 0; width: auto; height: auto;
+  transform: none; transform-origin: center;
+  display: flex; align-items: stretch; justify-content: center;
+}
+table.grid.room-matrix .mx-slant-box.upright .mx-band-text input {
+  writing-mode: vertical-rl; transform: rotate(180deg);
+  width: auto; height: 100%; padding: 6px 2px; text-align: left;
+}
+/* the shape is the click target for editing the name */
+.mx-band-shape { cursor: text; }
+.room-matrix th.mx-slant-pad { vertical-align: bottom; padding: 0 4px 4px; }
+button.btn.secondary.mx-orient {
+  padding: 2px 8px; font-size: 11px; line-height: 1.5; white-space: nowrap;
+}
+
+/* ---- matrix heading dropdown rows (Security) ---- */
+.room-matrix tr.mx-head-row th { padding: 2px 4px; background: var(--row-section); }
+.room-matrix th.mx-head-label { text-align: right; }
+button.btn.secondary.mx-head-edit {
+  padding: 1px 8px; font-size: 11px; line-height: 1.6; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.room-matrix th.mx-head-cell { padding: 1px 2px; }
+.room-matrix th.mx-head-cell select {
+  width: 100%; min-width: 0; font-size: 10px; padding: 1px 2px;
+  border: 1px solid var(--line); border-radius: 3px;
+  background: var(--panel); color: var(--ink);
+}
+.mx-editor-label {
+  display: block; font-size: 11px; text-transform: uppercase;
+  color: var(--muted); margin: 10px 0 3px;
+}
+.mx-editor-name { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; font: inherit; }
+.mx-editor-row { display: flex; gap: 6px; align-items: center; margin-bottom: 5px; }
+.mx-editor-row input {
+  flex: 1; padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; font: inherit;
+}
+/* delete sits beside the section's add-row button, tinted so the destructive
+   one is never the one you hit by accident */
+.sec-head .sec-del { margin-left: 6px; border-color: rgba(255, 200, 200, 0.75); }
+.sec-head .sec-del:hover { background: rgba(255, 120, 100, 0.55); }
+
+/* ---- Schedule: per-subcategory rename / add / delete ----
+   Small and quiet until hovered — a subcategory heading is a label first and a
+   set of controls second. */
+.subcat .sub-tools { margin-left: 10px; display: inline-flex; gap: 3px; vertical-align: middle; }
+.subcat .sub-btn {
+  padding: 0 6px; font-size: 12px; line-height: 1.6; cursor: pointer;
+  background: transparent; color: inherit; opacity: 0.45;
+  border: 1px solid var(--line); border-radius: 4px;
+}
+.subcat:hover .sub-btn { opacity: 0.85; }
+.subcat .sub-btn:hover { opacity: 1; background: var(--panel); border-color: var(--accent); }
+/* the delete reads as a delete on sight, like every other one in the app:
+   always red, neutral border until hovered — not dimmed with its siblings */
+.subcat .sub-btn.sub-del { color: var(--bad); opacity: 1; }
+.subcat .sub-btn.sub-del:hover {
+  border-color: var(--bad); color: var(--bad); background: rgba(179, 55, 44, 0.08);
+}
+body.dark .subcat .sub-btn.sub-del:hover { background: rgba(229, 113, 95, 0.15); }
+.subcat .sub-drag {
+  cursor: grab; opacity: 0.45; margin-right: 7px; font-size: 12px;
+  user-select: none; display: inline-block;
+}
+.subcat:hover .sub-drag { opacity: 0.85; }
+.subcat .sub-drag:active { cursor: grabbing; }
+
+/* ---- Labour & Materials: categories as headings in one table ----
+   Same treatment as the Schedule's subcategories, so the two pages read alike. */
+tr.subcat.lm-group td { background: var(--row-section); font-weight: 700; }
+tr.subcat.lm-group .sec-add {
+  margin-left: 12px; padding: 1px 9px; font-size: 12px; cursor: pointer; font-weight: 600;
+  background: transparent; color: var(--accent);
+  border: 1px solid var(--accent); border-radius: 4px;
+}
+tr.subcat.lm-group .sec-add:hover { background: var(--accent); color: #fff; }
+
+/* ---- Security: work-in-progress notice on every page ----
+   Deliberately loud. Honours prefers-reduced-motion: it stops flashing but
+   stays just as visible, since the warning matters more than the animation. */
+.under-construction {
+  text-align: center; font-weight: 800; font-size: 19px; letter-spacing: 0.08em;
+  padding: 11px 16px; margin-bottom: 16px; border-radius: 8px;
+  color: var(--bad); background: rgba(179, 55, 44, 0.07);
+  border: 2px dashed var(--bad);
+  animation: uc-flash 1.15s steps(1, end) infinite;
+}
+body.dark .under-construction { background: rgba(229, 113, 95, 0.12); }
+@keyframes uc-flash { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.32; } }
+@media (prefers-reduced-motion: reduce) { .under-construction { animation: none; } }

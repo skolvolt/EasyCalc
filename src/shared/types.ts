@@ -90,7 +90,32 @@ export interface LmItem {
   allocations: Record<string, number>;
 }
 
+/**
+ * Which trade a project is quoting. Drives the app's colour theme and the
+ * project tab. Absent on projects created before this existed — those are all
+ * AV, so treat undefined as 'av' rather than migrating every file.
+ */
+export type Discipline = 'av' | 'security';
+
+/**
+ * A dropdown row sitting above the room matrix header. The options are the
+ * project's own list — the user builds them in the editor beside the row —
+ * and `values` records the pick for each system type column.
+ */
+export interface MatrixHeadingRow {
+  /** Label for the row itself, shown beside the editor button. */
+  label?: string;
+  /** Choices offered by every dropdown in this row. */
+  options: string[];
+  /** room type idx (as a string) -> chosen option */
+  values: Record<string, string>;
+}
+
 export interface ProjectState {
+  /** @see Discipline — undefined means 'av' (every pre-existing project). */
+  discipline?: Discipline;
+  /** Security only: dropdown rows above the matrix header. */
+  matrix_headings?: MatrixHeadingRow[];
   details: ProjectDetails;
   categories: Category[];
   room_types: RoomType[];

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useProject, fmtMoney, pctIn, pctOut, toDisplayNum, fromDisplayNum, numFmt, numParse, isEmbedded } from '../state';
 import { settingsOf, lmDerived, lmQty, roomTypeCounts } from '@shared/engine';
 import type { LmItem, LmKind } from '@shared/types';
+import { confirmDelete } from '../confirmDelete';
 import NumInput from '../components/NumInput';
 import { downloadJson, listFilename } from '../listIo';
 import { startRowDrag, endRowDrag } from '../dragGhost';
@@ -165,13 +166,30 @@ export default function LabourMaterials({ orphanFilter = false }: { orphanFilter
       else it.markup_entered = cost ? sell / cost - 1 - cont : 0;
     });
 
-  const renderRows = (rows: [LmItem, number][], showCategory: boolean) => (
-    <div className="scroll-x">
-      <table className="grid nowrap">
-        <thead>
+  /** Columns in the single table: drag + category + 9 fixed + a type each + delete. */
+  const nCols = 12 + state.room_types.length;
+
+  /** One category as a subcategory-style heading row, with its own add button. */
+  const renderGroupHead = (title: string, rowCount: number, add?: () => void) => (
+    <tr className="subcat lm-group" key={'grp' + title}>
+      <td colSpan={nCols}>
+        <span className="row-label">
+          {title} <span style={{ opacity: 0.8, fontWeight: 400 }}>({rowCount})</span>
+          {add && (
+            <button className="sec-add" title={`Add a line to ${title}`} onClick={add}>
+              + Add line
+            </button>
+          )}
+        </span>
+      </td>
+    </tr>
+  );
+
+  const renderHead = () => (
+    <thead>
           <tr>
             <th className="dragcol"></th>
-            {showCategory && <th>Category</th>}
+            <th>Category</th>
             <th style={{ minWidth: 190 }}>Component</th>
             <th style={{ minWidth: 170 }}>Particular</th>
             <th>Unit</th>
@@ -188,9 +206,11 @@ export default function LabourMaterials({ orphanFilter = false }: { orphanFilter
             ))}
             <th></th>
           </tr>
-        </thead>
-        <tbody>
-          {rows.map(([item, i]) => {
+    </thead>
+  );
+
+  const renderRows = (rows: [LmItem, number][]) =>
+          rows.map(([item, i]) => {
             const d = lmDerived(item, s);
             const qty = lmQty(item, counts);
             return (
@@ -207,16 +227,14 @@ export default function LabourMaterials({ orphanFilter = false }: { orphanFilter
                     ⠿
                   </span>
                 </td>
-                {showCategory && (
-                  <td className="desc">
-                    <input
-                      value={item.category ?? ''}
-                      onChange={(e) =>
-                        update((dr) => (dr.labour_materials[i].category = e.target.value))
-                      }
-                    />
-                  </td>
-                )}
+                <td className="desc">
+                  <input
+                    value={item.category ?? ''}
+                    onChange={(e) =>
+                      update((dr) => (dr.labour_materials[i].category = e.target.value))
+                    }
+                  />
+                </td>
                 <td className="desc">
                   <input
                     value={item.component ?? ''}
@@ -295,18 +313,40 @@ export default function LabourMaterials({ orphanFilter = false }: { orphanFilter
                   <button
                     className="btn minus"
                     title="Remove line"
-                    onClick={() => update((dr) => dr.labour_materials.splice(i, 1))}
+                    onClick={() => {
+                      const it = state.labour_materials[i];
+                      const has = it.component || it.particular || it.cost != null
+                        || Object.keys(it.allocations).length;
+                      if (has && !confirmDelete(`"${it.component || it.particular || 'this line'}"`)) return;
+                      update((dr) => dr.labour_materials.splice(i, 1));
+                    }}
                   >
                     −
                   </button>
                 </td>
               </tr>
             );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
+          });
+
+  /** Appending to a category: land the new line at the end of that group. */
+  const addLineTo = (sec: typeof SECTIONS[number], rows: [LmItem, number][]) =>
+    update((dr) => {
+      const maxRow = Math.max(0, ...dr.labour_materials.map((x) => x.row));
+      const lastIdx = rows.length ? rows[rows.length - 1][1] + 1 : dr.labour_materials.length;
+      dr.labour_materials.splice(lastIdx, 0, {
+        row: maxRow + 1,
+        kind: sec.kind,
+        category: sec.defaultCategory,
+        component: '',
+        particular: '',
+        brand: null,
+        measurement: sec.kind === 'labour' ? 'Per Hour' : 'Per Item',
+        cost: null,
+        markup_entered: sec.kind === 'labour' ? null : 0.45,
+        sell_entered: sec.kind === 'labour' ? 0 : null,
+        allocations: {},
+      });
+    });
 
   return (
     <>
@@ -338,47 +378,25 @@ export default function LabourMaterials({ orphanFilter = false }: { orphanFilter
         <div className="panel">No affected Labour &amp; Materials rows.</div>
       )}
 
-      {shownGroups.map((sec) => (
-        <div className="lm-section" key={sec.title}>
-          <h2>{sec.title}</h2>
-          {renderRows(sec.rows, sec.title === 'Commissioning')}
-          {!orphanFilter && (
-          <div className="toolbar" style={{ marginTop: 10, marginBottom: 0 }}>
-            <button
-              className="btn secondary"
-              onClick={() =>
-                update((dr) => {
-                  const maxRow = Math.max(0, ...dr.labour_materials.map((x) => x.row));
-                  const lastIdx = sec.rows.length
-                    ? sec.rows[sec.rows.length - 1][1] + 1
-                    : dr.labour_materials.length;
-                  dr.labour_materials.splice(lastIdx, 0, {
-                    row: maxRow + 1,
-                    kind: sec.kind,
-                    category: sec.defaultCategory,
-                    component: '',
-                    particular: '',
-                    brand: null,
-                    measurement: sec.kind === 'labour' ? 'Per Hour' : 'Per Item',
-                    cost: null,
-                    markup_entered: sec.kind === 'labour' ? null : 0.45,
-                    sell_entered: sec.kind === 'labour' ? 0 : null,
-                    allocations: {},
-                  });
-                })
-              }
-            >
-              + Add line
-            </button>
-          </div>
-          )}
-        </div>
-      ))}
-
-      {shownLeftovers.length > 0 && (
-        <div className="lm-section">
-          <h2>Other</h2>
-          {renderRows(shownLeftovers, false)}
+      {/* One table, categories as headings inside it. Eight tables meant eight
+          column headers and eight toolbars down the page; the work is all the
+          same shape, so it reads better as one list with dividers. */}
+      {(shownGroups.length > 0 || shownLeftovers.length > 0) && (
+        <div className="scroll-x">
+          <table className="grid nowrap">
+            {renderHead()}
+            <tbody>
+              {shownGroups.map((sec) => [
+                renderGroupHead(sec.title, sec.rows.length,
+                  orphanFilter ? undefined : () => addLineTo(sec, sec.rows)),
+                ...renderRows(sec.rows),
+              ])}
+              {shownLeftovers.length > 0 && [
+                renderGroupHead('Other', shownLeftovers.length),
+                ...renderRows(shownLeftovers),
+              ]}
+            </tbody>
+          </table>
         </div>
       )}
     </>

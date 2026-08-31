@@ -6,7 +6,7 @@ import type { ProjectState } from '../shared/types';
 const XLSX = ((XLSXns as unknown as { default?: typeof XLSXns }).default ?? XLSXns);
 import {
   settingsOf, roomInvoiceLines, lmCategorySubtotals, roomSummary,
-  roomTypeCounts, roomsOfType, levelsOfType, projectTotals, procurement, type Settings,
+  roomTypeCounts, roomsOfType, levelsOfType, projectTotals, procurement, roomIdLabel, type Settings,
 } from '../shared/engine';
 import type { DocKind } from './invoiceHtml';
 
@@ -327,7 +327,7 @@ export function renderWorkbook(
     b.meta(bits.join('    ·    '));
     b.blank();
     const numCols = new Set(types.map((_, i) => 3 + i));
-    b.head(['Level', 'Area', 'Room No.', ...types.map((t) => t.name)], numCols);
+    b.head(['Level', 'Area', roomIdLabel(state), ...types.map((t) => t.name)], numCols);
     const counts = roomTypeCounts(state);
     const qtyFor = (room: ProjectState['rooms'][number], idx: number) =>
       room.types.find((t) => t.type_idx === idx)?.qty;

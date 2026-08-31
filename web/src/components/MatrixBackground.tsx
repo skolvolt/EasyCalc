@@ -6,9 +6,25 @@ const charFor = (row: number, col: number) =>
   CHARS[(((row * 31 + col * 17) % CHARS.length) + CHARS.length) % CHARS.length];
 
 /**
- * Subtle bluish-grey "matrix rain" for the start page. Canvas-based, sits
- * behind the content, honours prefers-reduced-motion, and is throttled to keep
- * it light. Colours are static so it reads the same in light and dark themes.
+ * Rain colours per discipline and theme: [head, trail] as `r, g, b` triples.
+ * Read fresh each frame from document.body, so switching the start page's
+ * discipline tabs recolours the animation without restarting it.
+ */
+const RAIN = {
+  security: {
+    light: ['38, 72, 122', '62, 80, 104'],
+    dark: ['74, 118, 174', '103, 120, 142'],
+  },
+  av: {
+    light: ['24, 92, 56', '58, 96, 74'],
+    dark: ['79, 189, 133', '100, 140, 116'],
+  },
+} as const;
+
+/**
+ * Subtle "matrix rain" for the start page, tinted to the current discipline.
+ * Canvas-based, sits behind the content, honours prefers-reduced-motion, and is
+ * throttled to keep it light.
  */
 export default function MatrixBackground() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -55,6 +71,8 @@ export default function MatrixBackground() {
       last = t;
       // light mode needs darker, stronger characters to read on the pale bg
       const dark = document.body.classList.contains('dark');
+      const disc = document.body.dataset.discipline === 'security' ? 'security' : 'av';
+      const [headRgb, trailRgb] = RAIN[disc][dark ? 'dark' : 'light'];
       ctx.clearRect(0, 0, window.innerWidth, h());
       for (let c = 0; c < cols; c++) {
         const head = drops[c];
@@ -66,13 +84,10 @@ export default function MatrixBackground() {
           if (y > h()) continue;
           const fade = 1 - i / TRAIL;
           if (i === 0) {
-            ctx.fillStyle = dark
-              ? `rgba(74, 118, 174, ${0.42 * fade + 0.12})`   // brighter blue head
-              : `rgba(38, 72, 122, ${0.54 * fade + 0.18})`;   // darker blue head (light mode)
+            // head: brighter in dark mode, darker in light so it reads on the pale bg
+            ctx.fillStyle = `rgba(${headRgb}, ${dark ? 0.42 * fade + 0.12 : 0.54 * fade + 0.18})`;
           } else {
-            ctx.fillStyle = dark
-              ? `rgba(103, 120, 142, ${0.26 * fade})`         // bluish-grey trail
-              : `rgba(62, 80, 104, ${0.38 * fade})`;          // darker bluish-grey trail (light mode)
+            ctx.fillStyle = `rgba(${trailRgb}, ${(dark ? 0.26 : 0.38) * fade})`;
           }
           ctx.fillText(charFor(row, c), x, y);
         }

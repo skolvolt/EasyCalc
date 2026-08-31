@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useProject, fmtMoney, fmtPct, pctIn, pctOut, BASE_CURRENCY, isEmbedded } from '../state';
 import { settingsOf, projectTotals, categoryBreakdown, roomTypeCounts, EQUIPMENT_CATEGORY } from '@shared/engine';
 import NumInput from '../components/NumInput';
+import { confirmDelete } from '../confirmDelete';
 
 const CURRENCIES = ['AUD', 'USD', 'NZD', 'GBP', 'EUR', 'CAD', 'SGD', 'HKD', 'JPY', 'AED'];
 
@@ -203,7 +204,10 @@ export default function Dashboard() {
               />
             </label>
             {d.client_logo && (
-              <button className="btn-outline" onClick={() => update((dr) => (dr.details.client_logo = null))}>
+              <button
+                className="btn-outline"
+                onClick={() => { if (confirmDelete('the client logo')) update((dr) => (dr.details.client_logo = null)); }}
+              >
                 Remove
               </button>
             )}
@@ -237,7 +241,10 @@ export default function Dashboard() {
               />
             </label>
             {d.company_logo && (
-              <button className="btn-outline" onClick={() => update((dr) => (dr.details.company_logo = null))}>
+              <button
+                className="btn-outline"
+                onClick={() => { if (confirmDelete('your company logo')) update((dr) => (dr.details.company_logo = null)); }}
+              >
                 Remove
               </button>
             )}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSticky } from '../viewMemory';
+import { confirmDelete, count } from '../confirmDelete';
 import {
   useProject, fmtMoney, fmtPct, pctIn, pctOut, toDisplayNum, fromDisplayNum, numFmt, numParse, isEmbedded,
 } from '../state';
@@ -390,6 +391,134 @@ export default function Schedule({ orphanFilter = false }: { orphanFilter?: bool
       });
     });
 
+  // A section exists only because rows carry its name — there is no separate
+  // list of sections. So adding one means creating its first (blank) row, and
+  // removing one means removing every row that names it.
+  const addSection = () => {
+    const name = (window.prompt('New section name:') || '').trim();
+    if (!name) return;
+    const existing = new Set(state.catalogue.map((i) => (i.section || 'Uncategorised').toLowerCase()));
+    if (existing.has(name.toLowerCase())) {
+      window.alert(`There is already a section called "${name}".`);
+      return;
+    }
+    update((dr) => {
+      const maxRow = Math.max(0, ...dr.catalogue.map((x) => x.row));
+      dr.catalogue.push({
+        row: maxRow + 1,
+        section: name,
+        subcategory: '',
+        description: '', part_number: '', power_load: null, dimensions: null, warranty: null,
+        manufacturer: '', supplier: '', measurement: 'per item', cost: null, markup: 0.25,
+        allocations: {},
+      });
+    });
+    setSection(name); // jump straight to the new (otherwise empty-looking) section
+  };
+
+  const removeSection = (sectionName: string) => {
+    const rows = state.catalogue.filter((i) => (i.section || 'Uncategorised') === sectionName);
+    const priced = rows.filter((i) => i.cost != null || Object.keys(i.allocations).length > 0).length;
+    if (!confirmDelete(
+      `the "${sectionName}" section and its ${count(rows.length, 'row')}`,
+      priced ? `${priced} of them have a cost or quantities entered.` : 'They are all empty.',
+    )) return;
+    update((dr) => {
+      dr.catalogue = dr.catalogue.filter((i) => (i.section || 'Uncategorised') !== sectionName);
+    });
+    // the filter dropdown would otherwise point at a section that no longer exists
+    if (section === sectionName) setSection('All');
+  };
+
+  /**
+   * Drag a subcategory heading onto another to reorder them within a section.
+   * The heading is only a label on its first row, so what actually moves is the
+   * whole block of rows carrying that name — they travel together, and the rest
+   * of the catalogue keeps its position.
+   */
+  const dragSub = useRef<{ section: string; sub: string } | null>(null);
+  const moveSubcategory = (sectionName: string, toSub: string) => {
+    const from = dragSub.current;
+    dragSub.current = null;
+    if (!from || from.section !== sectionName || from.sub === toSub) return;
+    update((dr) => {
+      // the slots this section occupies, in order — everything else stays put
+      const slots: number[] = [];
+      dr.catalogue.forEach((it, k) => { if ((it.section || 'Uncategorised') === sectionName) slots.push(k); });
+      const rows = slots.map((k) => dr.catalogue[k]);
+      // group into blocks by subcategory, first-appearance order. Collecting
+      // every row of a name also tidies a subcategory that had been split.
+      const order: string[] = [];
+      const blocks = new Map<string, typeof rows>();
+      for (const it of rows) {
+        const key = it.subcategory || '';
+        if (!blocks.has(key)) { blocks.set(key, []); order.push(key); }
+        blocks.get(key)!.push(it);
+      }
+      const fromAt = order.indexOf(from.sub);
+      const toAt = order.indexOf(toSub);
+      if (fromAt < 0 || toAt < 0) return;
+      order.splice(toAt, 0, ...order.splice(fromAt, 1));
+      const reordered = order.flatMap((k) => blocks.get(k)!);
+      slots.forEach((k, n) => { dr.catalogue[k] = reordered[n]; });
+    });
+  };
+
+  /** Rows of one subcategory within one section (names can repeat across sections). */
+  const rowsOfSub = (sectionName: string, subName: string) =>
+    state.catalogue.filter((i) => (i.section || 'Uncategorised') === sectionName && i.subcategory === subName);
+
+  const renameSubcategory = (sectionName: string, oldName: string) => {
+    const name = (window.prompt('Rename subcategory:', oldName) || '').trim();
+    if (!name || name === oldName) return;
+    update((dr) => {
+      for (const it of dr.catalogue) {
+        if ((it.section || 'Uncategorised') === sectionName && it.subcategory === oldName) it.subcategory = name;
+      }
+    });
+  };
+
+  /** New subcategory with one blank row, placed after `afterName` in the same
+   *  section (or at the end of the section when adding the first one). */
+  const addSubcategory = (sectionName: string, afterName: string | null) => {
+    const name = (window.prompt('New subcategory name:') || '').trim();
+    if (!name) return;
+    if (rowsOfSub(sectionName, name).length) {
+      window.alert(`"${sectionName}" already has a subcategory called "${name}".`);
+      return;
+    }
+    update((dr) => {
+      const maxRow = Math.max(0, ...dr.catalogue.map((x) => x.row));
+      let at = -1;
+      dr.catalogue.forEach((it, k) => {
+        const inSection = (it.section || 'Uncategorised') === sectionName;
+        if (inSection && (afterName == null || it.subcategory === afterName)) at = k;
+      });
+      dr.catalogue.splice(at < 0 ? dr.catalogue.length : at + 1, 0, {
+        row: maxRow + 1,
+        section: sectionName === 'Uncategorised' ? '' : sectionName,
+        subcategory: name,
+        description: '', part_number: '', power_load: null, dimensions: null, warranty: null,
+        manufacturer: '', supplier: '', measurement: 'per item', cost: null, markup: 0.25,
+        allocations: {},
+      });
+    });
+  };
+
+  const removeSubcategory = (sectionName: string, subName: string) => {
+    const rows = rowsOfSub(sectionName, subName);
+    const withData = rows.filter((i) => i.cost != null || i.description || Object.keys(i.allocations).length).length;
+    if (!confirmDelete(
+      `the "${subName}" subcategory and its ${count(rows.length, 'row')}`,
+      withData ? `${withData} of them have a description, cost or quantities.` : 'They are all empty.',
+    )) return;
+    update((dr) => {
+      dr.catalogue = dr.catalogue.filter(
+        (i) => !((i.section || 'Uncategorised') === sectionName && i.subcategory === subName),
+      );
+    });
+  };
+
   const addCustomItems = (n: number) =>
     update((dr) => {
       let maxRow = Math.max(0, ...dr.catalogue.map((x) => x.row));
@@ -519,6 +648,9 @@ export default function Schedule({ orphanFilter = false }: { orphanFilter?: bool
               ))}
             </div>
           </details>
+          <button className="btn secondary" onClick={addSection} title="Create a new section with one blank row">
+            + Add section
+          </button>
           <button className="btn secondary" onClick={() => addCustomItems(1)}>+ Add custom item</button>
           <button className="btn secondary" onClick={() => addCustomItems(5)} title="Add 5 custom items">+5</button>
           <button className="btn secondary" onClick={() => addCustomItems(10)} title="Add 10 custom items">+10</button>
@@ -588,7 +720,17 @@ export default function Schedule({ orphanFilter = false }: { orphanFilter?: bool
             {grouped.map((g) => {
               const isCollapsed = collapsed.has(g.section);
               const out: React.ReactNode[] = [
-                <tr className="sec-head" key={'sec' + g.section} onClick={() => toggle(g.section)}>
+                // dropping a subcategory on the section heading sends it to the top
+                <tr
+                  className="sec-head"
+                  key={'sec' + g.section}
+                  onClick={() => toggle(g.section)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => {
+                    const first = g.rows[0]?.[0].subcategory;
+                    if (dragSub.current && first) moveSubcategory(g.section, first);
+                  }}
+                >
                   <td colSpan={nCols}>
                     {/* pinned so the section title stays readable when the grid
                         is scrolled sideways — the cell spans the full width, so
@@ -603,6 +745,20 @@ export default function Schedule({ orphanFilter = false }: { orphanFilter?: bool
                       >
                         + Add row
                       </button>
+                      <button
+                        className="sec-add"
+                        title={`Add a subcategory to ${g.section}`}
+                        onClick={(e) => { e.stopPropagation(); addSubcategory(g.section, null); }}
+                      >
+                        + Add subcategory
+                      </button>
+                      <button
+                        className="sec-add sec-del"
+                        title={`Delete the ${g.section} section and its ${g.rows.length} rows`}
+                        onClick={(e) => { e.stopPropagation(); removeSection(g.section); }}
+                      >
+                        🗑 Delete section
+                      </button>
                     </span>
                   </td>
                 </tr>,
@@ -614,16 +770,72 @@ export default function Schedule({ orphanFilter = false }: { orphanFilter?: bool
                 if (item.subcategory && item.subcategory !== lastSub) {
                   lastSub = item.subcategory;
                   out.push(
-                    <tr className="subcat" key={'sub' + i}>
-                      <td colSpan={nCols}><span className="row-label">{item.subcategory}</span></td>
+                    <tr
+                      className="subcat"
+                      key={'sub' + i}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => moveSubcategory(g.section, item.subcategory!)}
+                    >
+                      <td colSpan={nCols}>
+                        <span className="row-label">
+                          <span
+                            className="sub-drag"
+                            draggable
+                            title="Drag to reorder this subcategory — its rows move with it"
+                            onDragStart={(e) => {
+                              dragSub.current = { section: g.section, sub: item.subcategory! };
+                              startRowDrag(e);
+                            }}
+                            onDragEnd={(e) => { dragSub.current = null; endRowDrag(e); }}
+                          >
+                            ⠿
+                          </span>
+                          {item.subcategory}
+                          <span className="sub-tools">
+                            <button
+                              className="sub-btn"
+                              title={`Rename "${item.subcategory}"`}
+                              onClick={() => renameSubcategory(g.section, item.subcategory!)}
+                            >
+                              ✎
+                            </button>
+                            <button
+                              className="sub-btn"
+                              title="Add a subcategory below this one"
+                              onClick={() => addSubcategory(g.section, item.subcategory!)}
+                            >
+                              ＋
+                            </button>
+                            <button
+                              className="sub-btn sub-del"
+                              title={`Delete "${item.subcategory}" and its rows`}
+                              onClick={() => removeSubcategory(g.section, item.subcategory!)}
+                            >
+                              🗑
+                            </button>
+                          </span>
+                        </span>
+                      </td>
                     </tr>,
                   );
                 }
                 const qty = itemQty(item, counts);
                 const sell = itemSell(item, s);
                 const isCustom = item.section === 'Custom';
+                // A row is a drop target for both kinds of drag: a single row being
+                // reordered, and a whole subcategory being moved. Without the second,
+                // only the thin heading row accepted a subcategory drop, so dropping
+                // anywhere over its rows silently did nothing.
                 out.push(
-                  <tr key={i} data-row={item.row} onDragOver={(e) => e.preventDefault()} onDrop={() => reorderTo(i)}>
+                  <tr
+                    key={i}
+                    data-row={item.row}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => {
+                      if (dragSub.current) moveSubcategory(g.section, item.subcategory || '');
+                      else reorderTo(i);
+                    }}
+                  >
                     <td className="desc" style={cs('desc')}>
                       <div className="desc-with-del">
                         <span
@@ -640,7 +852,12 @@ export default function Schedule({ orphanFilter = false }: { orphanFilter?: bool
                           <button
                             className="btn minus"
                             title="Remove this line"
-                            onClick={() => update((dr) => dr.catalogue.splice(i, 1))}
+                            onClick={() => {
+                              // a blank placeholder row is not worth a dialog
+                              const has = item.description || item.cost != null || Object.keys(item.allocations).length;
+                              if (has && !confirmDelete(`"${item.description || 'this line'}"`)) return;
+                              update((dr) => dr.catalogue.splice(i, 1));
+                            }}
                           >
                             −
                           </button>

@@ -27,6 +27,16 @@ export function settingsOf(state: ProjectState): Settings {
 }
 
 /** Room!E117:O117 — count of rooms per type. */
+/**
+ * Heading for the room identifier column. Security schedules identify a device
+ * position by an ID rather than a room number; the stored field is `room_no`
+ * either way, so only the label changes. Used by the matrix and both exports so
+ * they can't drift apart.
+ */
+export function roomIdLabel(state: ProjectState): string {
+  return state.discipline === 'security' ? 'ID' : 'Room No.';
+}
+
 export function roomTypeCounts(state: ProjectState): number[] {
   const counts = state.room_types.map(() => 0);
   for (const room of state.rooms)

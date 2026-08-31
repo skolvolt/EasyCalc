@@ -1,5 +1,6 @@
 import { useProject, fmtMoney } from '../state';
 import { useSticky } from '../viewMemory';
+import { confirmDelete } from '../confirmDelete';
 import {
   settingsOf, roomInvoiceLines, totalInvoiceLines, lmCategorySubtotals,
   roomSummary, roomTypeCounts, roomsOfType, levelsOfType,
@@ -199,7 +200,10 @@ export default function Invoices() {
                 </div>
                 <button
                   className="btn-outline"
-                  onClick={() => update((dr) => (dr.room_types[rtArrIdx].floorplan = null))}
+                  onClick={() => {
+                    if (!confirmDelete('this floorplan')) return;
+                    update((dr) => (dr.room_types[rtArrIdx].floorplan = null));
+                  }}
                 >
                   Remove floorplan
                 </button>

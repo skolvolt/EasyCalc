@@ -8,6 +8,7 @@ import ScrollTopButton from './components/ScrollTopButton';
 import UpdateDialog from './components/UpdateDialog';
 import ClientLogo from './components/ClientLogo';
 import Icon from './components/Icon';
+import ProjectTabs from './components/ProjectTabs';
 import Home from './views/Home';
 import Dashboard from './views/Dashboard';
 import Rooms from './views/Rooms';
@@ -597,7 +598,7 @@ function useSpreadsheetGrid() {
 export default function App() {
   const {
     state, path, saving, dirty, autosave, setAutosave, saveNow,
-    canUndo, canRedo, undo, redo, theme, toggleTheme, saveAs, closeProject,
+    canUndo, canRedo, undo, redo, theme, toggleTheme, saveAs, closeProject, closeTab, discipline,
     externalChange, reloadFromDisk, dismissExternalChange,
   } = useProject();
   const [view, setView] = useState<string>('dashboard');
@@ -701,7 +702,9 @@ export default function App() {
         <nav>
           {VIEWS.map(([id, label]) => (
             <button key={id} className={view === id ? 'active' : ''} onClick={() => setView(id)}>
-              {label}
+              {/* Security quotes device positions rather than rooms, so this
+                  page is a list of system types there. */}
+              {id === 'rooms' && discipline === 'security' ? 'System Types' : label}
             </button>
           ))}
         </nav>
@@ -750,7 +753,7 @@ export default function App() {
               </button>
             )}
             {!isEmbedded && (
-              <button onClick={() => { setView('dashboard'); closeProject(); }}>
+              <button onClick={() => { setView('dashboard'); if (path) closeTab(path); else closeProject(); }}>
                 <Icon name="close" className="ico" />
                 <span className="lbl">Close project</span>
               </button>
@@ -781,6 +784,12 @@ export default function App() {
         </div>
       </aside>
       <main className="main">
+        {discipline === 'security' && (
+          <div className="under-construction" role="status">
+            SECURITY CALCULATOR UNDER CONSTRUCTION
+          </div>
+        )}
+        <ProjectTabs />
         {isEmbedded && (
           <div className="embedded-banner">
             📄 You're viewing a portable web copy of this project. Edits work live here; use

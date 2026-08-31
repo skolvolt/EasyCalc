@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { userInfo, tmpdir } from 'node:os';
 import {
   listProjects, readProject, writeProject, createProject, clearRecents, dismissRecent, touchRecent,
-  readSettings, writeSettings, projectMtime, writeDefaultCatalogue, writeDefaultLm, PROJECTS_DIR, type AppSettings,
+  readSettings, writeSettings, projectMtime, writeDefaultCatalogue, writeDefaultLm, writeDefaultRoomTypes, PROJECTS_DIR, type AppSettings,
 } from './store';
 import { checkPricelist, type PricelistItemQuery } from './pricelist';
 import { isNewer } from './version';
@@ -15,7 +15,7 @@ import { importLm } from './lmImport';
 import { renderDocument, type DocKind } from './invoiceHtml';
 import { renderWorkbook } from './invoiceXlsx';
 import { htmlToPdf } from './pdf';
-import type { ProjectState, CatalogueItem, LmItem } from '../shared/types';
+import type { ProjectState, CatalogueItem, LmItem, Discipline, RoomType } from '../shared/types';
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const WEB_DIST = process.env.QM_WEB_DIST || join(dir, '../../web/dist');
@@ -25,8 +25,8 @@ const app = Fastify({ logger: true, bodyLimit: 20 * 1024 * 1024 });
 app.get('/api/projects', async () => listProjects());
 
 app.post('/api/projects', async (req) => {
-  const { name } = (req.body ?? {}) as { name?: string };
-  const created = createProject(name || 'New Project');
+  const { name, discipline } = (req.body ?? {}) as { name?: string; discipline?: Discipline };
+  const created = createProject(name || 'New Project', discipline === 'security' ? 'security' : 'av');
   return { ...created, mtime: projectMtime(created.path) };
 });
 
@@ -95,6 +95,16 @@ app.post('/api/catalogue/set-default', async (req, reply) => {
   if (!Array.isArray(catalogue)) return reply.code(400).send({ error: 'catalogue required' });
   writeDefaultCatalogue(catalogue);
   return { ok: true, count: catalogue.length };
+});
+
+// Save the current system-type list as the default for new Security projects.
+// The client sends the type definitions only; writeDefaultRoomTypes strips
+// anything else and renumbers, so no project's cell data can ride along.
+app.post('/api/room-types/set-default', async (req, reply) => {
+  const { room_types } = (req.body ?? {}) as { room_types?: RoomType[] };
+  if (!Array.isArray(room_types)) return reply.code(400).send({ error: 'room_types required' });
+  writeDefaultRoomTypes(room_types);
+  return { ok: true, count: room_types.length };
 });
 
 // Save the current Labour & Materials list as the default applied to new projects.

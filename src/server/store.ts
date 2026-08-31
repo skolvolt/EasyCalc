@@ -4,7 +4,7 @@ import {
 import { join, dirname, resolve, basename, extname } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import type { ProjectState, CatalogueItem, LmItem } from '../shared/types';
+import type { ProjectState, CatalogueItem, LmItem, Discipline, RoomType } from '../shared/types';
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.QM_DATA_DIR || join(dir, '../../data');
@@ -18,6 +18,8 @@ const RECENTS_PATH = join(PROJECTS_DIR, '.recents.json');
 const DEFAULT_CATALOGUE_PATH = join(PROJECTS_DIR, '.default-catalogue.json');
 /** User-set default Labour & Materials list applied to new projects. */
 const DEFAULT_LM_PATH = join(PROJECTS_DIR, '.default-lm.json');
+/** User-set default system-type list applied to new Security projects. */
+const DEFAULT_TYPES_PATH = join(PROJECTS_DIR, '.default-security-types.json');
 
 export const PROJECT_EXT = '.qmproj';
 
@@ -49,6 +51,28 @@ export function readDefaultLm(): LmItem[] | null {
 
 export function writeDefaultLm(items: LmItem[]): void {
   writeFileSync(DEFAULT_LM_PATH, JSON.stringify(items));
+}
+
+/** The saved default system-type list for Security projects, or null. */
+export function readDefaultRoomTypes(): RoomType[] | null {
+  try {
+    const types = JSON.parse(readFileSync(DEFAULT_TYPES_PATH, 'utf8'));
+    return Array.isArray(types) ? types : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Store a reusable system-type list. Only the definition of each type is
+ * kept — indexes are renumbered from scratch and everything a project attaches
+ * to a type afterwards (per-type notes and floorplans, and by omission the
+ * matrix quantities and equipment allocations, which live elsewhere) is
+ * dropped, so the default is a clean list rather than a copy of one project.
+ */
+export function writeDefaultRoomTypes(types: RoomType[]): void {
+  const clean = types.map((t, i) => ({ idx: i, name: t.name, class: t.class }));
+  writeFileSync(DEFAULT_TYPES_PATH, JSON.stringify(clean));
 }
 
 /**
@@ -225,8 +249,26 @@ export function writeProject(path: string, state: ProjectState): string {
 }
 
 /** Create a new project file in the default folder with a unique filename. */
-export function createProject(name: string): { path: string; state: ProjectState } {
+export function createProject(
+  name: string,
+  discipline: Discipline = 'av',
+): { path: string; state: ProjectState } {
   const state = newProjectState(name);
+  state.discipline = discipline;
+  // A Security project starts empty. The seed's equipment list, system types
+  // and sample rooms are all AV kit, and so is any list the user saved as their
+  // default — none of it belongs in a different trade.
+  if (discipline === 'security') {
+    state.catalogue = [];
+    state.room_types = readDefaultRoomTypes() ?? [];
+    state.rooms = [{ level: '', area: '', room_no: '', types: [] }];
+    // Two dropdown rows above the matrix header, empty until the user builds
+    // their lists in the editor beside each row.
+    state.matrix_headings = [
+      { label: '', options: [], values: {} },
+      { label: '', options: [], values: {} },
+    ];
+  }
   const settings = readSettings();
   // "Add by default" copies the saved company letterhead (logo + details) onto new projects.
   if (settings.company_logo_default) {

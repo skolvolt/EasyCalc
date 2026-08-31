@@ -13,7 +13,9 @@ interface Listing {
 }
 
 export default function Home() {
-  const { openProject, newProject, theme, toggleTheme } = useProject();
+  const {
+    openProject, newProject, theme, toggleTheme, newDiscipline, setNewDiscipline,
+  } = useProject();
   const [projects, setProjects] = useState<Listing[]>([]);
   const [defaultDir, setDefaultDir] = useState('');
   const [newName, setNewName] = useState('');
@@ -99,6 +101,24 @@ export default function Home() {
 
       <div className="panel">
         <h2>New project</h2>
+        {/* Picking a discipline re-themes the whole app immediately, so the
+            colour you see here is the colour the project opens in. */}
+        <div className="disc-tabs" role="tablist" aria-label="Discipline">
+          {([
+            ['av', 'Audio Visual'],
+            ['security', 'Electronic Security'],
+          ] as const).map(([id, label]) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={newDiscipline === id}
+              className={'disc-tab disc-' + id + (newDiscipline === id ? ' on' : '')}
+              onClick={() => setNewDiscipline(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="toolbar">
           <input
             placeholder="Project name"

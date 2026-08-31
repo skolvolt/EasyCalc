@@ -1,8 +1,19 @@
 import {
   createContext, useContext, useEffect, useRef, useState, type ReactNode,
 } from 'react';
-import type { ProjectState } from '@shared/types';
+import type { ProjectState, Discipline } from '@shared/types';
 import { hydrateHistory, dumpHistory, setCurrentUser } from './cellHistory';
+
+/**
+ * One entry in the project tab strip. Deliberately just a label and a path —
+ * only the active project is ever loaded, so an inactive tab holds no project
+ * data, runs no timers, and costs nothing but this record.
+ */
+export interface OpenTab {
+  path: string;
+  name: string;
+  discipline: Discipline;
+}
 
 interface Store {
   state: ProjectState | null;
@@ -18,9 +29,21 @@ interface Store {
   redo: () => void;
   theme: 'light' | 'dark';
   toggleTheme: () => void;
+  /** Discipline driving the colour theme right now: the open project's, or —
+   *  on the start page, where there is no project — the one its tabs are set to. */
+  discipline: Discipline;
+  /** What the start page's tabs are set to; the discipline a new project gets. */
+  newDiscipline: Discipline;
+  setNewDiscipline: (d: Discipline) => void;
+  /** Every project open in this window, in the order they were opened. */
+  tabs: OpenTab[];
+  /** Save any pending edits, then load another open project into the window. */
+  switchTab: (path: string) => Promise<void>;
+  /** Close one tab; if it was the active one, fall back to a neighbour. */
+  closeTab: (path: string) => Promise<void>;
   update: (fn: (draft: ProjectState) => void) => void;
   openProject: (path: string) => Promise<void>;
-  newProject: (name: string) => Promise<void>;
+  newProject: (name: string, discipline?: Discipline) => Promise<void>;
   saveAs: (path: string) => Promise<void>;
   closeProject: () => void;
   /** True when the project file on disk was changed by someone else. */
@@ -88,6 +111,13 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     () => (localStorage.getItem('qm-theme') as 'dark') || 'light',
   );
   const [externalChange, setExternalChange] = useState(false);
+  const [newDiscipline, setNewDiscipline] = useState<Discipline>(
+    () => (localStorage.getItem('qm-discipline') === 'security' ? 'security' : 'av'),
+  );
+  const [tabs, setTabs] = useState<OpenTab[]>([]);
+  // An open project's own discipline always wins; the tab choice only themes
+  // the start page. Projects predating this field are AV, never the last tab.
+  const discipline: Discipline = state ? state.discipline ?? 'av' : newDiscipline;
 
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const stateRef = useRef<ProjectState | null>(null);
@@ -123,6 +153,35 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     document.body.classList.toggle('dark', theme === 'dark');
     localStorage.setItem('qm-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    document.body.dataset.discipline = discipline;
+  }, [discipline]);
+
+  // The open project owns its tab entry: this adds it on open and keeps the
+  // label and colour current as the project name or discipline is edited.
+  const projectName = state?.details?.project_name;
+  useEffect(() => {
+    if (!path || !state) return;
+    const entry: OpenTab = {
+      path,
+      name: (projectName || '').toString().trim() || path.split(/[\\/]/).pop() || 'Project',
+      discipline: state.discipline ?? 'av',
+    };
+    setTabs((prev) => {
+      const i = prev.findIndex((t) => t.path === path);
+      if (i === -1) return [...prev, entry];
+      if (prev[i].name === entry.name && prev[i].discipline === entry.discipline) return prev;
+      const next = prev.slice();
+      next[i] = entry;
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, projectName, state?.discipline]);
+
+  useEffect(() => {
+    localStorage.setItem('qm-discipline', newDiscipline);
+  }, [newDiscipline]);
 
   // Windows/mac account name — attributed to cell-history edits.
   useEffect(() => {
@@ -293,11 +352,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setPath(realPath);
   }
 
-  async function newProject(name: string) {
+  async function newProject(name: string, disc: Discipline = newDiscipline) {
     const r = await fetch('/api/projects', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ name, discipline: disc }),
     });
     const { path: p, state: st, mtime } = await r.json();
     resetHistory();
@@ -306,6 +365,38 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     lastMtime.current = mtime ?? null;
     setState(loadHistoryAndStrip(st));
     setPath(p);
+  }
+
+  /**
+   * Move to another open project. Pending edits are flushed first: with
+   * autosave off the debounce timer never fires, so leaving the tab without
+   * this would silently drop them.
+   */
+  async function switchTab(p: string) {
+    if (p === pathRef.current) return;
+    clearTimeout(timer.current);
+    if (stateRef.current && pathRef.current) await writeToDisk(stateRef.current);
+    await openProject(p);
+  }
+
+  async function closeTab(p: string) {
+    const remaining = tabs.filter((t) => t.path !== p);
+    if (p === pathRef.current) {
+      clearTimeout(timer.current);
+      if (stateRef.current && pathRef.current) await writeToDisk(stateRef.current);
+      // step to the neighbour that was sitting to the left, else the first left
+      const idx = tabs.findIndex((t) => t.path === p);
+      const next = remaining[Math.max(0, idx - 1)];
+      if (next) {
+        await openProject(next.path);
+      } else {
+        resetHistory();
+        setState(null);
+        setPath(null);
+        setDirty(false);
+      }
+    }
+    setTabs(remaining);
   }
 
   async function saveAs(p: string) {
@@ -318,6 +409,12 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     const { path: saved, mtime } = await r.json();
     lastMtime.current = mtime ?? null;
     setExternalChange(false);
+    // Save As moves the open project to a new file — retarget its existing tab
+    // rather than leaving the old path behind as a second, stale one.
+    const from = pathRef.current;
+    if (from && from !== saved) {
+      setTabs((prev) => prev.map((t) => (t.path === from ? { ...t, path: saved } : t)));
+    }
     setPath(saved);
     setDirty(false);
   }
@@ -369,6 +466,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         canUndo: hist.canUndo, canRedo: hist.canRedo, undo, redo,
         theme,
         toggleTheme: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')),
+        discipline, newDiscipline, setNewDiscipline,
+        tabs, switchTab, closeTab,
         update, openProject, newProject, saveAs, closeProject,
         externalChange, reloadFromDisk,
         dismissExternalChange: () => setExternalChange(false),

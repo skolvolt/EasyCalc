@@ -1,7 +1,7 @@
 import type { ProjectState } from '../shared/types';
 import {
   settingsOf, roomInvoiceLines, lmCategorySubtotals,
-  roomSummary, roomTypeCounts, roomsOfType, levelsOfType, projectTotals, procurement, type Settings,
+  roomSummary, roomTypeCounts, roomsOfType, levelsOfType, projectTotals, procurement, roomIdLabel, type Settings,
 } from '../shared/engine';
 
 const fmtMoney = (n: number) =>
@@ -264,7 +264,7 @@ function roomMatrixTable(state: ProjectState, availPx = 718): string {
   // Fixed layout: wide-enough label columns + a uniform narrow column per type
   // (only as thick as a number). Known widths let us zoom the whole table to
   // fit the printable page width (availPx) so nothing falls off the edge.
-  const LABEL_W = [58, 96, 66]; // Level, Area, Room No.
+  const LABEL_W = [58, 96, 66]; // Level, Area, Room No. / ID
   const TYPE_W = 26;
   const tableW = LABEL_W.reduce((a, b) => a + b, 0) + types.length * TYPE_W + 4;
   const zoom = Math.min(1, +(availPx / tableW).toFixed(3));
@@ -274,7 +274,7 @@ function roomMatrixTable(state: ProjectState, availPx = 718): string {
   const cols = `<colgroup>${LABEL_W.map((w) => `<col style="width:${w}px">`).join('')}${types
     .map(() => `<col style="width:${TYPE_W}px">`)
     .join('')}</colgroup>`;
-  const head = `<tr><th>Level</th><th>Area</th><th>Room No.</th>
+  const head = `<tr><th>Level</th><th>Area</th><th>${esc(roomIdLabel(state))}</th>
     ${types.map((t) => `<th class="typecol" title="${esc(t.name)}"><span>${short(t.name)}</span></th>`).join('')}</tr>`;
   const rows = state.rooms
     .map((room) =>
