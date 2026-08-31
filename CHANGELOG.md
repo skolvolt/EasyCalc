@@ -2,6 +2,33 @@
 
 All notable changes to EasyCalc. Newest first.
 
+## 0.5.0
+
+**Two disciplines: AV and Electronic Security.** The start page now asks which kind of project you're creating. **Audio Visual** is everything EasyCalc already did, now in green; **Electronic Security** keeps the original blue. The choice is saved with the project, so opening one puts the app back in its colours — right down to the animation on the start page. Every existing project is AV.
+
+**Several projects open at once.** Open one, go back to the start page, open another, and a tab strip appears at the top of every page. Each tab is coloured by its own discipline, so an AV and a Security project are never confused. Switching saves your work first, even with autosave off.
+
+**Electronic Security** is under construction — it says so on every page — but the bones are in:
+
+- New Security projects start empty: no equipment list, no system types, no rooms.
+- **System Types** replaces Rooms & Types, and **Room No.** reads **ID**.
+- Two dropdown rows above the matrix, each with its own editable list of choices.
+- **Set as default** saves your system type list as the starting point for new Security projects — names only, never the quantities you entered afterwards.
+
+**Sections and subcategories are now yours to arrange.** On the Equipment Schedule you can add and delete sections, and add, rename, delete and **drag** subcategories — a subcategory's rows travel with it, prices and quantities included.
+
+**Labour & Materials is one list.** The eight categories were eight separate tables, each repeating the column headers and its own toolbar. They're now headings inside a single table, so the page reads top to bottom instead of in blocks.
+
+**Every delete asks first.** Deleting a section, subcategory, system type, room, line, logo or floorplan now says what's about to go — "and its 59 rows, 59 of them have a cost or quantities entered" — and all of it is undoable with Ctrl+Z. A blank row you just added still goes without a prompt.
+
+## 🐛 Fixed
+
+**Clicking a slanted system type name barely worked.** Only a thin strip near the bottom of each block responded. The blocks are slanted but their boxes are rectangles, and each was covering its neighbour and swallowing the clicks — of 600 points tested across the header, 49 reached a block. Now every point on a block does, and drag-to-reorder still works.
+
+**Type names can be shown upright** instead of slanted, with a button on that row.
+
+**Subcategory rows were nearly invisible in light mode** against a normal row. They're a touch darker now.
+
 ## 0.4.9
 
 **Slanted room type titles.** On Rooms & Types the type names now run up the page at 45°, in their own band above the header. Far more of the matrix fits on screen without scrolling, and you can read every title in full instead of guessing from the first few letters. Level, Area and Room No. shrank to fit their own headings while they were at it.
